@@ -197,9 +197,18 @@ h1{font:italic 500 clamp(56px,15vw,104px)/1 var(--serif);margin:0 0 10px;color:v
 
   window.addEventListener("resize", layout);
   /* ---- sound: one soft note per star, then a quiet ambient bed ---- */
-  var ac = null, master = null, rev = null, soundOn = false, ambT = 0;
+  var ac = null, master = null, rev = null, soundOn = false, ambT = 0, keepEl = null;
   var SEQ = [293.66,369.99,440,493.88,587.33,739.99,880,739.99,587.33,493.88,440,369.99,329.63,293.66];
   var PENT = [293.66,329.63,369.99,440,493.88,587.33,659.25,739.99];
+  function silentWav(){
+    var sr = 8000, n = 2000, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+    function s(o, t){ for (var i=0;i<t.length;i++) b[o+i] = t.charCodeAt(i); }
+    s(0,"RIFF"); v.setUint32(4,36+n,true); s(8,"WAVEfmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+    v.setUint32(24,sr,true); v.setUint32(28,sr,true); v.setUint16(32,1,true); v.setUint16(34,8,true); s(36,"data"); v.setUint32(40,n,true);
+    for (var i=0;i<n;i++) b[44+i] = 128;
+    var bin = ""; for (var j=0;j<b.length;j++) bin += String.fromCharCode(b[j]);
+    return "data:audio/wav;base64," + btoa(bin);
+  }
   function impulse(sec, decay){
     var n = Math.floor(ac.sampleRate*sec), b = ac.createBuffer(2,n,ac.sampleRate);
     for (var c=0;c<2;c++){ var d = b.getChannelData(c); for (var i=0;i<n;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/n,decay); }
@@ -207,6 +216,9 @@ h1{font:italic 500 clamp(56px,15vw,104px)/1 var(--serif);margin:0 0 10px;color:v
   }
   function initAudio(){
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    /* iPhone: make Web Audio play even when the silent switch is on */
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    try { keepEl = new Audio(silentWav()); keepEl.loop = true; keepEl.setAttribute("playsinline",""); keepEl.play().catch(function(){}); } catch (e) {}
     ac = new AC(); master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
     rev = ac.createConvolver(); rev.buffer = impulse(3,2.5);
     var wet = ac.createGain(); wet.gain.value = 0.55; rev.connect(wet); wet.connect(master);
@@ -237,7 +249,8 @@ h1{font:italic 500 clamp(56px,15vw,104px)/1 var(--serif);margin:0 0 10px;color:v
   snd.addEventListener("click", function(){
     if (!soundOn){
       if (!ac && !initAudio()){ snd.textContent = "no audio"; return; }
-      if (ac.state === "suspended") ac.resume();
+      if (ac.state !== "running") ac.resume();
+      if (keepEl && keepEl.paused) keepEl.play().catch(function(){});
       soundOn = true; snd.setAttribute("aria-pressed","true");
       master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(0.8, ac.currentTime, 0.6);
       ambT = setTimeout(ambient, 4500);
@@ -245,12 +258,16 @@ h1{font:italic 500 clamp(56px,15vw,104px)/1 var(--serif);margin:0 0 10px;color:v
     } else {
       soundOn = false; snd.setAttribute("aria-pressed","false"); clearTimeout(ambT);
       master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(0, ac.currentTime, 0.25);
-      setTimeout(function(){ if (!soundOn) ac.suspend(); }, 900);
+      setTimeout(function(){ if (!soundOn){ ac.suspend(); if (keepEl) keepEl.pause(); } }, 900);
     }
   });
   document.addEventListener("visibilitychange", function(){
     if (!ac || !soundOn) return;
-    if (document.hidden) ac.suspend(); else ac.resume();
+    if (document.hidden){ ac.suspend(); if (keepEl) keepEl.pause(); } else { ac.resume(); if (keepEl) keepEl.play().catch(function(){}); }
+  });
+
+  ["touchend","click"].forEach(function(ev){
+    document.addEventListener(ev, function(){ if (ac && soundOn && ac.state !== "running") ac.resume(); }, {passive:true});
   });
 
   var gate = document.getElementById("gate");
