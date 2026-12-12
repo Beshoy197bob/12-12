@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LEJLB — a constellation</title>
+<meta name="claude:search" content="Interactive generative art: a night sky where fourteen stars are connected one by one into a heart-shaped constellation named LEJLB, charted on 12.12.2026. Hover or tap a star to read its name. A short original poem fades in underneath. Looks like a vintage star chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;1,400;1,500&family=IBM+Plex+Mono:wght@400&display=swap">
+<style>
+:root{
+  color-scheme: dark;
+  --sky:#0a0f26; --sky2:#1b1238; --star:#f6ecd2; --rose:#ff9db1; --line:#8fa3d9;
+  --serif:"Cormorant Garamond",Georgia,"Times New Roman",serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(120% 90% at 50% 20%,var(--sky2),var(--sky) 70%);color:var(--star);font-family:var(--serif);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+main{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding:0 24px 28px;pointer-events:none}
+.coords{font:400 12px/1.6 var(--mono);color:var(--line);margin:0 0 4px}
+h1{font:italic 500 clamp(56px,15vw,104px)/1 var(--serif);margin:0 0 10px;color:var(--star)}
+.poem{max-width:30em;margin:0 0 18px}
+.poem p{font:italic 400 clamp(18px,4.6vw,23px)/1.55 var(--serif);margin:0;opacity:0;transform:translateY(6px);transition:opacity 1.6s ease,transform 1.6s ease}
+.poem p.on{opacity:.92;transform:none}
+.sig{font:italic 400 18px var(--serif);color:var(--rose);opacity:0;transition:opacity 1.6s ease}
+.sig.on{opacity:1}
+#tip{position:fixed;left:0;top:0;padding:6px 10px;background:rgba(10,15,38,.88);border:1px solid var(--line);border-radius:3px;font:400 12px var(--mono);color:var(--star);pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap;z-index:5}
+#again,#meet,#close,#snd{pointer-events:auto;position:fixed;top:calc(14px + env(safe-area-inset-top,0px));background:none;border:1px solid var(--line);color:var(--line);font:400 12px var(--mono);padding:6px 10px;border-radius:3px;cursor:pointer}
+#again:focus-visible,#meet:focus-visible,#close:focus-visible,#snd:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+#again,#close{right:16px}
+#snd{right:90px}
+#snd[aria-pressed="true"]{color:var(--rose);border-color:var(--rose)}
+#gate{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;background:radial-gradient(120% 90% at 50% 40%,var(--sky2),var(--sky) 70%);cursor:pointer;transition:opacity 1.4s ease,visibility 1.4s}
+#gate.gone{opacity:0;visibility:hidden;pointer-events:none}
+.gs{width:10px;height:10px;border-radius:50%;background:var(--star);box-shadow:0 0 24px 8px rgba(255,157,177,.5);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.5);box-shadow:0 0 40px 14px rgba(255,157,177,.55)}}
+#gate p{font:italic 500 clamp(24px,6.5vw,34px)/1.2 var(--serif);margin:0;padding:0 24px;text-align:center}
+#gate small{font:400 12px var(--mono);color:var(--line)}
+#meet{left:16px}
+#ov{position:fixed;inset:0;z-index:10;display:none;background:radial-gradient(120% 90% at 50% 25%,#241846,var(--sky) 72%)}
+#ov.open{display:block}
+#sk{position:absolute;inset:0;width:100%;height:100%}
+#close{top:calc(14px + env(safe-area-inset-top,0px))}
+#ovt{position:absolute;left:0;right:0;bottom:0;text-align:center;padding:0 24px calc(26px + env(safe-area-inset-bottom,0px))}
+#ovt h2{font:italic 500 clamp(30px,8vw,44px)/1.1 var(--serif);margin:0 0 6px}
+#ovt .n{font:italic 400 clamp(17px,4.4vw,21px)/1.5 var(--serif);max-width:28em;margin:8px auto 0;opacity:.92}
+@media (max-height:520px) and (orientation:landscape){
+  main{padding-left:52%;justify-content:center}
+  h1{font-size:clamp(44px,12vh,64px)}
+  .poem p{font-size:clamp(15px,4.4vh,19px)}
+  #ovt{left:52%;top:0;display:flex;flex-direction:column;justify-content:center;padding:0 24px}
+  #ovt h2{font-size:clamp(26px,8vh,34px)}
+}
+@media (prefers-reduced-motion:reduce){.poem p,.sig,#gate{transition:none}.gs{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A heart-shaped constellation named LEJLB, drawn star by star"></canvas>
+<button id="again" type="button">redraw</button>
+<div id="tip"></div>
+<div id="gate" role="button" tabindex="0" aria-label="Touch the sky to begin, with sound">
+  <div class="gs"></div>
+  <p>Touch the sky to begin</p>
+  <small>sound on</small>
+</div>
+<button id="meet" type="button">the sky when we met</button>
+<button id="snd" type="button" aria-pressed="false">sound</button>
+<div id="ov" role="dialog" aria-label="The sky over Assiut on 5 October 2025 at 1:00 PM">
+  <canvas id="sk"></canvas>
+  <button id="close" type="button">close</button>
+  <div id="ovt">
+    <p class="coords">Assiut &nbsp;·&nbsp; 27.18° N, 31.18° E &nbsp;·&nbsp; 5 Oct 2025, 1:00 PM</p>
+    <h2>The sky when we met</h2>
+    <p class="n">Every star was already there, hidden behind the daylight. This is where each one stood while the sun sat beside Spica. The pink ring marks the point straight overhead.</p>
+  </div>
+</div>
+<main>
+  <p class="coords">RA 12h 12m &nbsp;·&nbsp; Dec +12° 12′ &nbsp;·&nbsp; charted 12.12.2026</p>
+  <h1>LEJLB</h1>
+  <div class="poem" id="poem">
+    <p>Most skies are mapped by astronomers.</p>
+    <p>This one I mapped by paying attention.</p>
+    <p>Fourteen stars, one shape,</p>
+    <p>and every line of it leads back to you.</p>
+  </div>
+  <div class="sig" id="sig">— Beshoy</div>
+</main>
+<script>
+(function(){
+  var cv = document.getElementById("c"), ctx = cv.getContext("2d");
+  var tip = document.getElementById("tip");
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var W, H, DPR, size, cx, cy, sx = 0, sy = 0, tx = 0, ty = 0;
+  var N = 14, DRAW_MS = 7000, t0 = performance.now(), done = false;
+  var names = ["α · your laugh","β · your patience","γ · your warmth","δ · your courage","ε · your voice","ζ · your eyes","η · the way you care","θ · your kindness","ι · your calm","κ · your light","λ · your strength","μ · your mind","ν · your heart","ξ · the way you stay"];
+  var bg = [], pts = [], played = [], started = false;
+
+  function heart(t){
+    return { x: 16*Math.pow(Math.sin(t),3),
+             y: 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t) };
+  }
+  function layout(){
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W*DPR; cv.height = H*DPR;
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    var land = H <= 520 && W > H;
+    size = land ? Math.min(H*0.62, W*0.40) : Math.min(W*0.72, H*0.36);
+    cx = land ? W*0.27 : W/2; cy = land ? H*0.5 : H*0.30;
+    var s = size/34;
+    pts = [];
+    for (var i=0;i<N;i++){
+      var p = heart(Math.PI + i*2*Math.PI/N);
+      pts.push({ x: cx + p.x*s, y: cy - (p.y+2.5)*s, ph: Math.random()*6.28 });
+    }
+    if (!bg.length){
+      for (var j=0;j<260;j++) bg.push({ x:Math.random(), y:Math.random(), r:Math.random()*1.2+.2, ph:Math.random()*6.28, d:Math.random()*10+2 });
+    }
+  }
+
+  function frame(now){
+    var el = now - t0;
+    var prog = !started ? -1 : (reduce ? N : Math.min(N, el/DRAW_MS*N));
+    sx += (tx - sx)*0.05; sy += (ty - sy)*0.05;
+    ctx.clearRect(0,0,W,H);
+
+    for (var i=0;i<bg.length;i++){
+      var b = bg[i], a = .35 + .35*Math.sin(now/900 + b.ph);
+      ctx.fillStyle = "rgba(246,236,210," + a.toFixed(3) + ")";
+      ctx.beginPath(); ctx.arc(b.x*W + sx*b.d, b.y*H + sy*b.d, b.r, 0, 6.283); ctx.fill();
+    }
+
+    ctx.lineWidth = 1; ctx.strokeStyle = "rgba(143,163,217,.75)";
+    for (var k=0;k<N;k++){
+      var f = Math.max(0, Math.min(1, prog - k));
+      if (f <= 0) break;
+      var A = pts[k], B = pts[(k+1)%N];
+      ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(A.x + (B.x-A.x)*f, A.y + (B.y-A.y)*f); ctx.stroke();
+    }
+
+    for (var m=0;m<N;m++){
+      var lit = prog >= m;
+      if (!lit) continue;
+      if (!played[m]){ played[m] = true; chime(m); }
+      var P = pts[m], pulse = .5 + .5*Math.sin(now/700 + P.ph);
+      var fresh = Math.max(0, 1 - (prog - m)/0.6);
+      var r = 3 + pulse*0.8 + fresh*4;
+      var g = ctx.createRadialGradient(P.x,P.y,0,P.x,P.y,r*5);
+      g.addColorStop(0,"rgba(255,157,177,.55)"); g.addColorStop(1,"rgba(255,157,177,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(P.x,P.y,r*5,0,6.283); ctx.fill();
+      ctx.fillStyle = "#f6ecd2"; ctx.beginPath(); ctx.arc(P.x,P.y,r,0,6.283); ctx.fill();
+    }
+
+    if (!done && prog >= N){
+      done = true;
+      var ps = document.querySelectorAll(".poem p");
+      for (var q=0;q<ps.length;q++) (function(e,d){ setTimeout(function(){ e.classList.add("on"); }, reduce?0:d); })(ps[q], q*1300);
+      setTimeout(function(){ document.getElementById("sig").classList.add("on"); }, reduce?0:ps.length*1300+300);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function near(x,y){
+    var best = -1, bd = 28;
+    for (var i=0;i<N;i++){
+      var d = Math.hypot(pts[i].x - x, pts[i].y - y);
+      if (d < bd){ bd = d; best = i; }
+    }
+    return best;
+  }
+  function show(x,y){
+    var i = near(x,y);
+    if (i < 0){ tip.style.opacity = 0; return; }
+    tip.textContent = names[i];
+    var tw = tip.offsetWidth;
+    tip.style.transform = "translate(" + Math.max(8, Math.min(W - tw - 8, pts[i].x - tw/2)) + "px," + (pts[i].y - 40) + "px)";
+    tip.style.opacity = 1;
+  }
+  cv.addEventListener("pointermove", function(e){
+    tx = (e.clientX/W - .5)*-6; ty = (e.clientY/H - .5)*-6;
+    show(e.clientX, e.clientY);
+  });
+  cv.addEventListener("pointerdown", function(e){ show(e.clientX, e.clientY); });
+  cv.addEventListener("pointerleave", function(){ tip.style.opacity = 0; });
+
+  document.getElementById("again").addEventListener("click", function(){
+    t0 = performance.now(); done = false; played = [];
+    document.querySelectorAll(".poem p,.sig").forEach(function(e){ e.classList.remove("on"); });
+  });
+
+  window.addEventListener("resize", layout);
+  /* ---- sound: one soft note per star, then a quiet ambient bed ---- */
+  var ac = null, master = null, rev = null, soundOn = false, ambT = 0;
+  var SEQ = [293.66,369.99,440,493.88,587.33,739.99,880,739.99,587.33,493.88,440,369.99,329.63,293.66];
+  var PENT = [293.66,329.63,369.99,440,493.88,587.33,659.25,739.99];
+  function impulse(sec, decay){
+    var n = Math.floor(ac.sampleRate*sec), b = ac.createBuffer(2,n,ac.sampleRate);
+    for (var c=0;c<2;c++){ var d = b.getChannelData(c); for (var i=0;i<n;i++) d[i] = (Math.random()*2-1)*Math.pow(1-i/n,decay); }
+    return b;
+  }
+  function initAudio(){
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    ac = new AC(); master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
+    rev = ac.createConvolver(); rev.buffer = impulse(3,2.5);
+    var wet = ac.createGain(); wet.gain.value = 0.55; rev.connect(wet); wet.connect(master);
+    [146.83,220,293.66].forEach(function(f,i){
+      var o = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
+      o.type = "sine"; o.frequency.value = f; g.gain.value = 0.035;
+      l.frequency.value = 0.08 + i*0.03; lg.gain.value = 0.015; l.connect(lg); lg.connect(g.gain);
+      o.connect(g); g.connect(master); g.connect(rev); o.start(); l.start();
+    });
+    return true;
+  }
+  function tone(f, vol, dur){
+    if (!ac || !soundOn) return;
+    var t = ac.currentTime, o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(), g2 = ac.createGain();
+    o.type = "sine"; o.frequency.value = f; o2.type = "triangle"; o2.frequency.value = f*2; g2.gain.value = 0.12;
+    o2.connect(g2); g2.connect(g); o.connect(g);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.015); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    g.connect(master); g.connect(rev);
+    o.start(t); o2.start(t); o.stop(t+dur+0.1); o2.stop(t+dur+0.1);
+  }
+  function chime(i){ tone(SEQ[i % SEQ.length], 0.22, 3.2); }
+  function ambient(){
+    clearTimeout(ambT); if (!soundOn) return;
+    tone(PENT[Math.floor(Math.random()*PENT.length)] * (Math.random() < 0.3 ? 2 : 1), 0.07, 4);
+    ambT = setTimeout(ambient, 3500 + Math.random()*4000);
+  }
+  var snd = document.getElementById("snd");
+  snd.addEventListener("click", function(){
+    if (!soundOn){
+      if (!ac && !initAudio()){ snd.textContent = "no audio"; return; }
+      if (ac.state === "suspended") ac.resume();
+      soundOn = true; snd.setAttribute("aria-pressed","true");
+      master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(0.8, ac.currentTime, 0.6);
+      ambT = setTimeout(ambient, 4500);
+      document.getElementById("again").click();
+    } else {
+      soundOn = false; snd.setAttribute("aria-pressed","false"); clearTimeout(ambT);
+      master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(0, ac.currentTime, 0.25);
+      setTimeout(function(){ if (!soundOn) ac.suspend(); }, 900);
+    }
+  });
+  document.addEventListener("visibilitychange", function(){
+    if (!ac || !soundOn) return;
+    if (document.hidden) ac.suspend(); else ac.resume();
+  });
+
+  var gate = document.getElementById("gate");
+  function begin(){
+    if (started) return;
+    started = true; t0 = performance.now(); done = false; played = [];
+    gate.classList.add("gone");
+    if (!soundOn) snd.click();
+  }
+  gate.addEventListener("click", begin);
+  gate.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); begin(); } });
+
+  /* ---- the sky when we met (real positions, computed for Assiut, 5 Oct 2025, 10:00 UTC) ---- */
+  var SK = {"s":[[0.4,3.3,4.2],[23.6,359.8,4.2],[1.6,354.2,3.4],[8.8,355.1,4.5],[10.3,355.3,4.0],[6.1,351.7,4.5],[26.6,359.7,2.0],[2.3,342.5,4.2],[1.5,341.8,4.5],[8.3,343.7,4.4],[12.9,347.2,4.6],[13.4,339.5,4.3],[5.6,329.4,4.4],[10.5,334.1,4.0],[3.2,321.4,0.1],[4.3,312.4,4.5],[4.6,312.1,4.0],[13.5,324.6,3.7],[8.9,316.3,1.9],[5.0,309.6,2.6],[9.5,317.2,4.3],[0.5,295.2,3.3],[4.0,301.3,4.3],[18.0,327.8,4.4],[2.1,294.3,2.9],[2.2,291.6,4.1],[2.2,287.3,1.9],[7.5,294.4,3.1],[2.1,283.8,4.5],[2.2,283.3,3.4],[13.1,301.7,3.6],[22.4,325.5,4.3],[26.4,345.4,4.5],[9.7,288.2,4.0],[15.2,296.5,4.4],[2.0,268.4,4.2],[11.0,283.0,3.6],[13.7,287.9,3.5],[17.2,292.9,3.8],[9.3,274.5,2.9],[9.8,275.0,4.3],[19.3,296.5,4.2],[11.6,277.6,4.5],[20.4,296.2,1.6],[18.9,291.1,4.1],[10.7,270.4,0.4],[4.2,257.0,3.9],[21.2,292.5,4.2],[19.8,287.9,3.6],[21.3,291.5,1.2],[0.9,243.5,4.2],[14.4,265.0,4.4],[2.3,241.0,2.8],[13.3,259.4,4.4],[5.2,245.2,4.4],[20.7,269.8,3.5],[32.5,305.7,4.2],[16.6,256.4,3.9],[34.3,326.7,3.4],[23.8,263.9,4.1],[23.0,261.5,4.5],[2.0,227.9,4.0],[35.0,331.2,4.6],[24.0,260.9,4.3],[3.9,229.2,3.7],[30.6,275.8,3.9],[15.8,245.1,4.3],[34.3,287.6,4.0],[26.2,263.4,3.4],[26.3,262.7,4.3],[8.3,232.7,4.0],[27.8,261.9,3.1],[31.2,267.6,4.3],[39.2,311.2,3.1],[1.5,220.8,4.5],[39.3,303.1,4.0],[40.0,310.0,3.6],[40.2,298.6,4.6],[1.2,218.2,2.2],[40.5,315.9,4.5],[30.2,255.6,3.9],[42.4,296.1,3.8],[42.6,292.8,3.1],[41.9,281.7,4.5],[26.9,243.1,2.0],[30.6,248.3,4.6],[9.3,221.0,4.5],[6.3,217.5,3.6],[40.8,331.6,3.6],[42.5,277.0,4.3],[32.1,249.4,4.5],[44.2,316.8,3.2],[45.5,295.3,4.5],[38.3,339.7,4.5],[44.4,317.4,4.5],[0.8,210.5,4.3],[32.5,351.9,4.3],[33.7,248.1,3.9],[39.7,259.7,3.5],[45.9,276.8,3.0],[44.5,327.7,3.8],[27.5,233.6,4.1],[4.5,210.6,4.6],[46.4,321.1,4.5],[47.9,279.4,3.9],[31.1,232.5,4.6],[48.4,264.6,3.5],[52.2,293.1,4.5],[45.6,255.6,4.4],[39.9,243.8,4.5],[46.6,258.0,1.4],[32.5,232.0,3.6],[10.6,210.2,3.9],[52.6,273.4,3.4],[53.3,306.1,3.5],[0.6,201.9,4.6],[52.3,267.5,2.0],[54.5,304.0,3.1],[31.9,225.1,3.8],[20.9,215.0,4.3],[56.2,295.9,4.2],[50.5,250.1,3.8],[7.8,203.3,3.8],[1.7,199.2,4.3],[7.6,201.4,2.7],[35.9,220.3,3.1],[61.6,292.0,3.8],[61.6,272.0,4.3],[19.1,206.0,4.6],[35.6,216.4,4.1],[15.0,202.8,4.4],[53.9,331.9,2.3],[61.8,261.8,4.4],[50.4,338.5,1.8],[0.6,194.1,3.9],[61.7,314.8,3],[33.2,210.6,4.5],[64.5,260.4,2.6],[62.3,250.1,3.3],[65.5,266.0,4.6],[49.9,223.4,4.5],[67.1,286.8,3.8],[67.0,290.8,3.5],[41.1,213.7,3.6],[5.3,194.4,3.9],[57.9,232.9,4.0],[61.5,238.7,4],[39.2,210.3,4.1],[46.0,348.7,3.8],[27.1,201.2,3.5],[55.2,219.4,4.3],[62.4,224.5,4.0],[64.7,329.1,3.7],[0.2,188.9,4.1],[71.7,251.2,4.5],[68.8,236.8,2.1],[59.3,216.8,3.6],[15.7,192.8,4.5],[26.6,196.0,4.3],[60.8,339.1,2.4],[67.1,218.5,4.1],[11.1,188.6,4.5],[11.1,188.6,2.6],[36.4,195.1,4.0],[38.5,195.3,3.0],[9.6,187.7,4.0],[3.4,186.0,2.8],[59.2,347.6,3.3],[43.8,195.3,2.6],[60.2,201.6,3.9],[1.9,185.0,3.6],[82.2,279.0,4.3],[12.1,185.5,3.9],[45.5,191.0,2.9],[5.3,184.2,1.6],[45.9,190.3,4.3],[47.3,356.3,3.9],[74.8,339.3,4.2],[38.8,188.1,2.6],[13.9,184.1,3.9],[13.6,183.4,2.2],[60.8,190.5,2.7],[2.9,181.8,1.2],[13.7,181.5,4.3],[22.5,181.7,4.2],[61.3,357.6,1.8],[5.5,181.0,4.0],[66.0,183.9,3.4],[78.9,353.8,2.9],[73.6,179.8,2.9],[12.8,179.2,4.3],[57.1,176.3,4.4],[80.0,168.9,4.3],[87.8,75.0,4.2],[2.7,178.7,4.6],[39.3,174.9,3.0],[25.8,175.8,2.8],[1.6,177.5,4.5],[62.1,6.7,2.2],[51.1,170.9,1.0],[62.0,7.0,4.0],[22.9,173.9,3.9],[61.0,162.9,3.4],[8.8,174.3,2.3],[28.8,169.5,4.2],[75.6,131.0,4.5],[66.3,18.6,1.9],[27.2,169.0,4.2],[74.1,133.9,4.0],[20.1,170.5,3.4],[19.4,170.7,3.5],[51.8,8.4,4.6],[28.5,168.1,4.3],[75.0,123.6,2.7],[14.4,170.6,2.5],[19.4,168.9,3.8],[16.7,169.5,3.9],[60.5,148.5,4.2],[15.8,169.2,4.3],[1.4,172.4,0.6],[51.6,10.7,3.7],[19.9,167.2,4.4],[33.8,162.6,3.2],[24.5,165.7,2.1],[48.7,153.0,4.2],[62.1,23.9,4.5],[71.3,111.8,-0.1],[52.2,149.0,4.1],[66.2,33.1,4.2],[45.2,152.8,4.5],[14.6,166.2,3.5],[4.7,169.2,4.3],[22.3,163.3,4.0],[20.6,163.4,4.4],[60.9,26.8,4.0],[15.0,164.8,4.6],[14.8,164.8,4.3],[40.5,6.8,4.2],[70.1,75.8,3.6],[68.2,54.0,3.0],[9.7,165.6,4.4],[69.5,77.7,4.5],[17.3,162.0,2.3],[10.3,164.4,4.0],[64.7,110.4,4.5],[63.2,115.4,3.8],[12.0,163.0,2.3],[20.8,159.0,4.0],[49.0,139.7,3.9],[23.1,157.6,4.1],[67.2,84.6,2.4],[64.0,108.0,4.6],[54.4,131.0,3.7],[28.9,152.6,4.4],[41.1,9.5,2.1],[39.2,145.4,2.8],[63.6,102.2,4.5],[14.8,159.8,4.3],[47.9,134.2,4.5],[14.6,158.4,2.7],[15.5,157.8,3.1],[62.1,54.3,3.5],[51.6,125.8,4.4],[29.7,148.0,3.2],[62.8,83.6,4.5],[10.6,159.2,3.9],[11.9,157.8,4.1],[8.6,159.0,3.9],[33.3,142.7,4.5],[5.6,160.6,3.4],[60.7,69.9,3.5],[40.9,133.5,2.6],[24.0,148.0,4.3],[8.8,157.6,4.3],[41.6,13.7,3],[14.7,153.3,3.2],[18.4,150.8,3.6],[11.2,155.3,3.4],[17.8,150.9,4.5],[58.5,62.3,4.3],[49.9,27.8,3.3],[16.0,151.6,4.6],[58.0,78.0,3.7],[57.0,73.7,4.1],[56.1,82.0,2.2],[50.4,107.5,3.8],[12.9,151.4,2.8],[33.8,133.7,3.9],[9.7,153.4,4.5],[23.2,143.0,3.6],[11.4,151.7,4.3],[21.7,143.8,3.7],[52.8,93.0,4.5],[54.3,82.2,3.8],[36.3,9.8,4.3],[46.2,110.9,2.6],[50.2,98.7,3.6],[46.3,109.3,4.4],[50.7,94.4,4.1],[52.7,82.0,4.6],[39.3,120.6,3.5],[43.8,111.9,3.7],[17.1,144.1,4.0],[52.4,54.9,4.6],[23.1,138.0,4.6],[29.4,131.5,4.1],[48.0,96.8,3.9],[19.7,140.1,3.9],[51.1,80.2,4.1],[21.7,137.6,2.9],[12.2,145.7,3.4],[24.1,134.8,2.3],[46.0,32.0,4.0],[31.3,124.9,4.2],[25.3,131.7,2.6],[12.6,143.7,4.2],[24.4,132.1,3.9],[24.2,132.1,4.3],[49.1,51.8,4.2],[24.4,130.2,4],[18.3,136.6,4.6],[34.3,116.0,2.7],[32.9,116.3,3.2],[47.0,50.2,3.9],[1.0,150.8,4.0],[19.7,132.4,4.5],[18.6,133.3,2.9],[43.7,89.0,3.7],[42.3,29.8,2.7],[21.9,128.5,4.5],[41.0,94.9,4.6],[19.4,131.0,4.6],[22.5,126.8,4.2],[2.1,148.2,4.5],[16.7,132.6,1.1],[42.6,85.1,2.8],[34.0,107.5,3.8],[22.9,124.6,4.3],[10.7,138.5,4.2],[19.6,128.3,4.5],[44.8,56.1,4.2],[14.4,133.0,2.8],[9.5,138.2,4.2],[25.6,118.4,2.5],[42.6,70.9,2.8],[43.1,60.9,3.5],[31.6,7.7,4.2],[8.1,135.5,2.3],[5.4,138.1,3],[5.3,138.1,3.6],[33.0,95.6,4.4],[2.1,141.1,3.6],[31.8,96.0,3.2],[38.5,70.8,3.9],[36.3,26.6,3.2],[16.0,117.7,2.4],[30.2,88.6,2.8],[33.8,77.0,3.1],[36.5,62.8,3.2],[8.7,126.0,4.3],[15.6,113.8,4.3],[10.9,120.7,4.4],[8.4,123.8,3.3],[34.9,62.0,4.2],[8.1,122.6,4.2],[23.1,97.5,4.3],[18.5,106.1,4.5],[4.6,127.1,4.3],[35.1,43.4,2.8],[30.8,74.4,4.4],[28.6,3.5,4.3],[24.9,88.3,2.1],[10.8,113.7,3.5],[14.5,107.3,4.6],[33.2,50.9,3.8],[11.3,111.0,4.2],[32.0,19.8,4.6],[19.5,95.0,2.8],[27.9,71.4,3.4],[2.1,123.0,4.5],[17.7,96.2,3.8],[31.8,37.9,3.7],[28.6,60.3,3.9],[31.0,44.1,2.2],[26.0,68.9,3.7],[26.2,67.8,4.4],[9.2,106.0,3.3],[15.0,94.5,3.9],[22.6,76.5,4.3],[14.0,95.8,4.4],[13.7,94.3,4.0],[16.5,87.5,3.7],[23.8,68.6,3.8],[20.8,76.5,4.4],[0.5,114.1,3.8],[23.7,60.2,4.3],[29.1,21.1,4.2],[29.0,19.5,3.5],[7.7,97.3,3.2],[17.9,74.2,3.9],[2.1,100.4,3.9],[21.3,56.2,0.0],[20.2,54.9,4.6],[19.5,56.9,4.3],[12.7,73.2,4.2],[11.4,75.3,4.3],[1.1,95.9,4.2],[16.9,60.6,3.5],[17.4,56.8,4.2],[11.7,70.3,4.6],[19.7,49.8,4.1],[15.0,60.5,3.2],[7.4,76.8,4.0],[5.6,77.2,3.0],[24.1,24.5,3.1],[14.7,53.2,4.4],[25.1,18.4,4.5],[13.9,53.9,4.3],[19.5,39.1,3.8],[22.9,26.4,4.6],[5.6,65.0,4.4],[17.1,40.0,3.8],[6.7,61.9,3.0],[15.5,41.0,4.5],[0.1,69.7,4.4],[12.0,45.1,2.9],[21.8,20.8,3.8],[0.4,62.8,4.6],[5.4,53.0,3.9],[19.7,22.7,4.5],[23.2,12.8,4.4],[13.5,32.6,4.3],[8.5,41.2,3.8],[8.7,40.2,4.0],[3.7,45.9,2.2],[15.0,25.8,4.2],[3.6,39.7,1.2],[12.8,25.8,3.4],[10.4,29.3,4.5],[1.7,35.2,4.6],[10.2,22.7,2.5],[14.8,16.0,3.2],[14.6,14.7,4.5],[5.4,23.3,4.2],[7.0,21.6,4.2],[8.2,17.6,4.3],[2.7,21.0,3.4],[1.4,21.2,4.2],[1.5,18.9,4.1],[6.9,12.8,3.5],[14.3,7.1,4.4],[15.7,4.5,3.2]],"n":[["Capella",3.2,321.4,0.1],["Castor",20.4,296.2,1.6],["Procyon",10.7,270.4,0.4],["Pollux",21.3,291.5,1.2],["Regulus",46.6,258.0,1.4],["Dubhe",50.4,338.5,1.8],["Gacrux",5.3,184.2,1.6],["Mimosa",2.9,181.8,1.2],["Alioth",61.3,357.6,1.8],["Spica",51.1,170.9,1.0],["Alkaid",66.3,18.6,1.9],["Hadar",1.4,172.4,0.6],["Arcturus",71.3,111.8,-0.1],["Antares",16.7,132.6,1.1],["Vega",21.3,56.2,0.0],["Deneb",3.6,39.7,1.2]],"sun":[57.7,187.6]};
+  var ov = document.getElementById("ov"), sk = document.getElementById("sk"), sc = sk.getContext("2d"), skRAF = 0;
+  var MONO = '"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace', SERIF = '"Cormorant Garamond",Georgia,serif';
+  function proj(alt, az, R, cx, cy){ var r = (90-alt)/90*R, a = az*Math.PI/180; return [cx - r*Math.sin(a), cy - r*Math.cos(a)]; }
+  function drawSky(k){
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), w = window.innerWidth, h = window.innerHeight;
+    sk.width = w*dpr; sk.height = h*dpr; sc.setTransform(dpr,0,0,dpr,0,0); sc.clearRect(0,0,w,h);
+    var land = h <= 520 && w > h, R = land ? Math.min(h*0.36, w*0.24) : Math.min(w*0.40, h*0.30), cx = land ? w*0.27 : w/2, cy = land ? h*0.5 : h*0.38;
+    var g = sc.createRadialGradient(cx,cy,R*0.1,cx,cy,R);
+    g.addColorStop(0,"rgba(120,150,220,.24)"); g.addColorStop(1,"rgba(120,150,220,.07)");
+    sc.fillStyle = g; sc.beginPath(); sc.arc(cx,cy,R,0,6.283); sc.fill();
+    sc.lineWidth = 1; sc.strokeStyle = "rgba(143,163,217,.7)"; sc.beginPath(); sc.arc(cx,cy,R,0,6.283); sc.stroke();
+    sc.strokeStyle = "rgba(143,163,217,.18)";
+    [30,60].forEach(function(a){ sc.beginPath(); sc.arc(cx,cy,(90-a)/90*R,0,6.283); sc.stroke(); });
+    sc.fillStyle = "#8fa3d9"; sc.font = "12px " + MONO; sc.textAlign = "center"; sc.textBaseline = "middle";
+    [["N",0],["E",90],["S",180],["W",270]].forEach(function(c){ var p = proj(-9,c[1],R,cx,cy); sc.fillText(c[0],p[0],p[1]); });
+    SK.s.forEach(function(s){
+      var p = proj(s[0],s[1],R,cx,cy), m = s[2], d = Math.hypot(p[0]-cx,p[1]-cy)/R;
+      var a = Math.max(0, Math.min(1, k*1.6 - d*0.6)) * (0.32 + 0.5*Math.max(0,(4.6-m)/5));
+      sc.fillStyle = "rgba(246,236,210," + a.toFixed(3) + ")";
+      sc.beginPath(); sc.arc(p[0],p[1],Math.max(0.7,(4.9-m)*0.55),0,6.283); sc.fill();
+    });
+    var sa = Math.max(0, k*2 - 1), ss = proj(SK.sun[0],SK.sun[1],R,cx,cy);
+    var sg = sc.createRadialGradient(ss[0],ss[1],0,ss[0],ss[1],R*0.28);
+    sg.addColorStop(0,"rgba(255,214,120," + (0.85*sa) + ")"); sg.addColorStop(0.25,"rgba(255,190,90," + (0.35*sa) + ")"); sg.addColorStop(1,"rgba(255,190,90,0)");
+    sc.fillStyle = sg; sc.beginPath(); sc.arc(ss[0],ss[1],R*0.28,0,6.283); sc.fill();
+    sc.fillStyle = "rgba(255,236,170," + sa + ")"; sc.beginPath(); sc.arc(ss[0],ss[1],7,0,6.283); sc.fill();
+    sc.strokeStyle = "rgba(255,157,177," + sa + ")"; sc.lineWidth = 1.2; sc.beginPath(); sc.arc(cx,cy,9,0,6.283); sc.stroke();
+    if (k >= 1){
+      sc.textAlign = "left"; sc.font = "italic 15px " + SERIF;
+      sc.fillStyle = "rgba(246,236,210,.82)";
+      SK.n.forEach(function(n){ if (n[1] < 12 || ["Castor","Alioth","Gacrux","Mimosa","Hadar"].indexOf(n[0]) > -1) return; var p = proj(n[1],n[2],R,cx,cy); sc.fillText(n[0],p[0]+8,p[1]-6); });
+      sc.fillStyle = "#ffd987"; sc.fillText("the sun", ss[0]+14, ss[1]+22);
+    }
+  }
+  function openSky(){
+    ov.classList.add("open"); cancelAnimationFrame(skRAF);
+    if (reduce) drawSky(1);
+    else { var t = performance.now(); (function step(now){ var k = Math.min(1,(now-t)/3200); drawSky(k); if (k<1) skRAF = requestAnimationFrame(step); })(t); }
+    document.getElementById("close").focus();
+  }
+  function closeSky(){ cancelAnimationFrame(skRAF); ov.classList.remove("open"); document.getElementById("meet").focus(); }
+  document.getElementById("meet").addEventListener("click", openSky);
+  document.getElementById("close").addEventListener("click", closeSky);
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && ov.classList.contains("open")) closeSky(); });
+  window.addEventListener("resize", function(){ if (ov.classList.contains("open")) drawSky(1); });
+
+  layout();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
